@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ランチMAP</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Hiragino Sans','Meiryo',sans-serif;height:100vh;display:flex;flex-direction:column;background:#f5f5f0;}
+  header{background:#2d6a4f;color:#fff;padding:10px 16px;flex-shrink:0;}
+  header h1{font-size:15px;font-weight:700;}
+  header p{font-size:11px;opacity:.8;margin-top:2px;}
+  .filters{background:#fff;padding:8px 14px;border-bottom:1px solid #ddd;display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-shrink:0;}
+  .flabel{font-size:11px;font-weight:700;color:#555;white-space:nowrap;}
+  .chip{padding:4px 11px;border-radius:20px;border:1.5px solid #ccc;background:#fff;font-size:12px;cursor:pointer;transition:all .18s;white-space:nowrap;}
+  .chip.active{border-color:#2d6a4f;background:#2d6a4f;color:#fff;}
+  .chip:hover{border-color:#2d6a4f;}
+  .sep{width:1px;height:22px;background:#ddd;}
+  .main{flex:1;display:flex;overflow:hidden;min-height:0;}
+  #map{flex:1;}
+  .sidebar{width:260px;background:#fff;overflow-y:auto;border-left:1px solid #eee;flex-shrink:0;}
+  .s-head{padding:9px 14px;background:#f9f9f7;border-bottom:1px solid #eee;font-size:12px;color:#777;position:sticky;top:0;z-index:1;}
+  .s-head span{font-weight:700;color:#2d6a4f;font-size:14px;}
+  .card{padding:11px 14px;border-bottom:1px solid #f0f0f0;cursor:pointer;transition:background .15s;}
+  .card:hover,.card.sel{background:#f0f7f3;}
+  .cname{font-size:13px;font-weight:700;color:#1a1a1a;margin-bottom:3px;}
+  .cmeta{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:3px;}
+  .tag{padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;}
+  .t洋風{background:#fce4d6;color:#b03a0b;}
+  .t和風{background:#d6eaf8;color:#1a5276;}
+  .t中華{background:#fef9e7;color:#9a7d0a;border:1px solid #f9e79f;}
+  .tアジア{background:#e8daef;color:#6c3483;}
+  .t純喫茶{background:#fde8f0;color:#922b5e;}
+  .tprice{background:#e9f7ef;color:#1d6a2e;}
+  .cmini{font-size:11px;color:#888;}
+  .links{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;}
+  .lnk{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:12px;font-size:10px;font-weight:600;text-decoration:none;border:1px solid;transition:opacity .15s;}
+  .lnk:hover{opacity:.75;}
+  .lnk-tabelog{background:#fff5f0;color:#c0440b;border-color:#f4b8a0;}
+  .lnk-gmap{background:#e8f4fd;color:#1a5276;border-color:#a9cfe8;}
+  .lnk-official{background:#f0faf4;color:#1d6a2e;border-color:#a8d5b5;}
+  .nores{padding:20px;text-align:center;color:#aaa;font-size:13px;}
+  .leaflet-popup-content{font-family:'Hiragino Sans','Meiryo',sans-serif;font-size:12px;min-width:190px;}
+  .pop-name{font-weight:700;font-size:14px;margin-bottom:5px;color:#1a1a1a;}
+  .pop-tags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px;}
+  .pop-info{color:#555;font-size:11px;line-height:1.7;margin-bottom:6px;}
+  .pop-links{display:flex;gap:5px;flex-wrap:wrap;}
+  @media(max-width:580px){
+    .main{flex-direction:column;}
+    .sidebar{width:100%;max-height:40%;border-left:none;border-top:1px solid #eee;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🍱 ランチ＆純喫茶MAP — JAM BASE周辺（グラングリーン大阪）</h1>
+  <p>徒歩10分以内 ｜ カテゴリ・予算で絞り込み ｜ 食べログ・Googleマップリンク付き</p>
+</header>
+<div class="filters">
+  <div class="flabel">カテゴリ</div>
+  <div class="chip active" data-t="cat" data-v="all">すべて</div>
+  <div class="chip" data-t="cat" data-v="洋風">🍝 洋風</div>
+  <div class="chip" data-t="cat" data-v="和風">🍱 和風</div>
+  <div class="chip" data-t="cat" data-v="中華">🥟 中華</div>
+  <div class="chip" data-t="cat" data-v="アジア">🌶 アジア</div>
+  <div class="chip" data-t="cat" data-v="純喫茶">☕ 純喫茶</div>
+  <div class="sep"></div>
+  <div class="flabel">予算</div>
+  <div class="chip active" data-t="price" data-v="all">すべて</div>
+  <div class="chip" data-t="price" data-v="1000">〜1,000円</div>
+  <div class="chip" data-t="price" data-v="1500">〜1,500円</div>
+</div>
+<div class="main">
+  <div id="map"></div>
+  <div class="sidebar">
+    <div class="s-head">表示中: <span id="cnt">0</span> 件</div>
+    <div id="list"></div>
+  </div>
+</div>
+<script>
+const shops = [
+  // ── ランチ ──
+  {id:1,name:"Italian dining VOLTA",sub:"うめきたグリーンプレイス 2F",cat:"洋風",price:1500,pl:"〜1,500円",rating:4.4,walk:3,lat:34.7036,lng:135.4935,desc:"イタリアン・ピザ・パスタ",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27151919/",
+   gmap:"https://maps.google.com/?cid=5969257395777313059"},
+
+  {id:2,name:"サクレフルール -makibi-",sub:"うめきたグリーンプレイス 3F",cat:"洋風",price:1500,pl:"〜1,500円",rating:4.7,walk:4,lat:34.7027,lng:135.4933,desc:"フレンチ・ビストロ",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27143090/",
+   gmap:"https://maps.google.com/?cid=453953189952260377"},
+
+  {id:3,name:"LA BODEGA CUCHAREO",sub:"うめきたグリーンプレイス 3F",cat:"洋風",price:1500,pl:"〜1,500円",rating:4.3,walk:4,lat:34.7037,lng:135.4934,desc:"スペイン料理・パエリア",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27162272/",
+   gmap:"https://maps.google.com/?cid=13608989148642480566"},
+
+  {id:4,name:"Maruyahonten（うなぎ）",sub:"うめきたグリーンプレイス 2F",cat:"和風",price:1500,pl:"〜1,500円",rating:4.7,walk:5,lat:34.7030,lng:135.4935,desc:"ひつまぶし・うなぎ",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27159956/",
+   gmap:"https://maps.google.com/?cid=18029655088765784565"},
+
+  {id:5,name:"SKAI",sub:"うめきたグリーンプレイス 3F",cat:"洋風",price:1500,pl:"〜1,500円",rating:3.8,walk:5,lat:34.7028,lng:135.4936,desc:"イタリアン・オイスターバー",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27155568/",
+   gmap:"https://maps.google.com/?cid=3787426542375254307"},
+
+  {id:6,name:"Noom",sub:"グランフロント大阪北館 1F",cat:"洋風",price:1500,pl:"〜1,500円",rating:4.1,walk:3,lat:34.7050,lng:135.4944,desc:"イタリアン・カフェ",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27108697/",
+   gmap:"https://maps.google.com/?cid=11180694830857732541"},
+
+  {id:7,name:"GRAN ALEGRIA",sub:"グランフロント大阪南館 7F",cat:"洋風",price:1500,pl:"〜1,500円",rating:3.6,walk:5,lat:34.7038,lng:135.4948,desc:"シュラスコ 1,000〜1,500円",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27152030/",
+   gmap:"https://maps.google.com/?cid=189557057382753256"},
+
+  {id:8,name:"mango tree kitchen",sub:"グランフロント大阪 B1F",cat:"アジア",price:1000,pl:"〜1,000円",rating:3.9,walk:5,lat:34.7036,lng:135.4947,desc:"タイ料理・カオマンガイ",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27104682/",
+   gmap:"https://maps.google.com/?cid=3284780032842849550"},
+
+  {id:9,name:"Garb Monaque",sub:"うめきた広場 1F",cat:"洋風",price:1000,pl:"〜1,000円",rating:3.3,walk:6,lat:34.7034,lng:135.4943,desc:"イタリアン・パスタ",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27091661/",
+   gmap:"https://maps.google.com/?cid=5679647183646309129"},
+
+  {id:10,name:"そばしき ルクア大阪",sub:"ルクア大阪 10F",cat:"和風",price:1000,pl:"〜1,000円",rating:4.3,walk:8,lat:34.7029,lng:135.4948,desc:"石臼挽き手打ち蕎麦",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27133590/",
+   gmap:"https://maps.google.com/?cid=12785250946710892153"},
+
+  {id:11,name:"懐石 八角庵",sub:"大阪ステーションシティ 16F",cat:"和風",price:1500,pl:"〜1,500円",rating:4.7,walk:8,lat:34.7017,lng:135.4964,desc:"豆腐懐石・ヘルシー和食",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27075706/",
+   gmap:"https://maps.google.com/?cid=12324031939607546781"},
+
+  {id:12,name:"Minsei（広東料理）",sub:"ヒルトンプラザウエスト B2F",cat:"中華",price:1500,pl:"〜1,500円",rating:4.1,walk:8,lat:34.6998,lng:135.4954,desc:"広東料理・点心",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27007412/",
+   gmap:"https://maps.google.com/?cid=15984969024665548245"},
+
+  {id:13,name:"神仙閣 大阪店",sub:"第一ビル 12F",cat:"中華",price:1500,pl:"〜1,500円",rating:4.4,walk:9,lat:34.6988,lng:135.4965,desc:"本格中華・飲茶 1,300円〜",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27053817/",
+   gmap:"https://maps.google.com/?cid=8761164329511649314"},
+
+  {id:14,name:"中華 金の花",sub:"大阪ステーション B2F",cat:"中華",price:1000,pl:"〜1,000円",rating:3.0,walk:9,lat:34.6989,lng:135.4993,desc:"900円日替わりランチ",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27156049/",
+   gmap:"https://maps.google.com/?cid=16264068137043832289"},
+
+  {id:15,name:"Ramen Yamachan",sub:"大阪駅前第2ビル B2F",cat:"和風",price:1000,pl:"〜1,000円",rating:4.0,walk:9,lat:34.6987,lng:135.4983,desc:"高井田系ラーメン",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27161059/",
+   gmap:"https://maps.google.com/?cid=17915973836349130277"},
+
+  {id:16,name:"梅田 鶏と点心と町中華",sub:"茶屋町",cat:"中華",price:1500,pl:"〜1,500円",rating:3.8,walk:9,lat:34.7076,lng:135.4985,desc:"餃子・チャーハン・点心",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27155791/",
+   gmap:"https://maps.google.com/?cid=9637947863135248142"},
+
+  // ── 純喫茶 ──
+  {id:17,name:"マヅラ喫茶店",sub:"大阪駅前第1ビル B1F",cat:"純喫茶",price:1000,pl:"〜1,000円",rating:3.6,walk:8,lat:34.6990,lng:135.4965,desc:"1947年創業 宇宙船内装の昭和レトロ名店",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27004819/",
+   gmap:"https://maps.google.com/maps/search/マヅラ喫茶店+大阪駅前第1ビル"},
+
+  {id:18,name:"梅田珈琲館 YC",sub:"新梅田食道街 2F",cat:"純喫茶",price:1000,pl:"〜1,000円",rating:4.0,walk:7,lat:34.7036,lng:135.4978,desc:"1968年創業 サイフォン珈琲・玉子サンド",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27001946/",
+   official:"https://yc-syokuhin.com/store_information/umeda_yc/",
+   gmap:"https://maps.google.com/maps/search/梅田珈琲館YC"},
+
+  {id:19,name:"梅田珈琲館 ニューYC",sub:"新梅田食道街",cat:"純喫茶",price:1000,pl:"〜1,000円",rating:3.6,walk:7,lat:34.7039,lng:135.4984,desc:"YCの姉妹店 オムレツサンド名物",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27029704/",
+   gmap:"https://maps.google.com/maps/search/梅田珈琲館ニューYC"},
+
+  {id:20,name:"Cafe Sunshine",sub:"大阪ステーション B2F",cat:"純喫茶",price:1000,pl:"〜1,000円",rating:4.2,walk:9,lat:34.6991,lng:135.4998,desc:"パンケーキ・ピザトーストが人気",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27066765/",
+   gmap:"https://maps.google.com/maps/search/Cafe+Sunshine+大阪ステーション"},
+
+  {id:21,name:"antique",sub:"堂山町",cat:"純喫茶",price:1000,pl:"〜1,000円",rating:3.9,walk:9,lat:34.7037,lng:135.5032,desc:"アンティーク調インテリア・ランチも充実",
+   tabelog:"https://tabelog.com/osaka/A2701/A270101/27016812/",
+   gmap:"https://maps.google.com/maps/search/antique+喫茶+堂山町+大阪"},
+];
+
+const CAT_COLORS={洋風:"#e07040",和風:"#4078c0",中華:"#d4a017",アジア:"#8040c0",純喫茶:"#c0407a"};
+let activeCat="all",activePrice="all",selId=null;
+const markers={};
+
+const map=L.map('map').setView([34.7040,135.4960],15);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map);
+
+// JAM BASE
+const jamIcon=L.divIcon({className:'',html:`
+  <div style="display:flex;flex-direction:column;align-items:center;gap:2px;">
+    <div style="background:#2d6a4f;color:#fff;font-size:13px;font-weight:900;padding:7px 13px;border-radius:10px;border:3px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,.45);white-space:nowrap;letter-spacing:.5px;line-height:1.3;text-align:center;">
+      ⭐ JAM BASE<br><span style="font-size:10px;font-weight:600;opacity:.9;">📍 グラングリーン大阪</span>
+    </div>
+    <div style="width:3px;height:10px;background:#2d6a4f;border-radius:2px;box-shadow:0 2px 4px rgba(0,0,0,.3);"></div>
+    <div style="width:8px;height:8px;background:#2d6a4f;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);"></div>
+  </div>`,iconAnchor:[55,56]});
+L.marker([34.7061,135.4930],{icon:jamIcon,zIndexOffset:1000}).addTo(map);
+L.circle([34.7061,135.4930],{radius:750,color:'#2d6a4f',weight:1.5,dashArray:'6 5',fillOpacity:.04}).addTo(map);
+
+function makeIcon(s,opacity){
+  const col=CAT_COLORS[s.cat]||"#888";
+  return L.divIcon({
+    className:'',
+    html:`<div style="background:${col};color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.3);cursor:pointer;opacity:${opacity}">${s.id}</div>`,
+    iconSize:[28,28],iconAnchor:[14,14],popupAnchor:[0,-14]
+  });
+}
+
+function linksHtml(s,cls='lnk'){
+  let h='';
+  if(s.tabelog) h+=`<a class="${cls} lnk-tabelog" href="${s.tabelog}" target="_blank" rel="noopener">🍽 食べログ</a>`;
+  if(s.official) h+=`<a class="${cls} lnk-official" href="${s.official}" target="_blank" rel="noopener">🌐 公式</a>`;
+  if(s.gmap)     h+=`<a class="${cls} lnk-gmap"     href="${s.gmap}"     target="_blank" rel="noopener">📍 Gマップ</a>`;
+  return h;
+}
+
+function popHtml(s){
+  return `<div class="pop-name">${s.id}. ${s.name}</div>
+  <div class="pop-tags">
+    <span class="tag t${s.cat}">${s.cat}</span>
+    <span class="tag tprice">${s.pl}</span>
+  </div>
+  <div class="pop-info">📍 ${s.sub}<br>🍽 ${s.desc}<br>★ ${s.rating} ／ 🚶 徒歩約${s.walk}分</div>
+  <div class="pop-links">${linksHtml(s)}</div>`;
+}
+
+shops.forEach(s=>{
+  const m=L.marker([s.lat,s.lng],{icon:makeIcon(s,1)}).addTo(map).bindPopup(popHtml(s),{maxWidth:240});
+  m.on('click',()=>selectShop(s.id));
+  markers[s.id]=m;
+});
+
+function filtered(){
+  return shops.filter(s=>{
+    if(activeCat!=="all"&&s.cat!==activeCat) return false;
+    if(activePrice!=="all"&&s.price>parseInt(activePrice)) return false;
+    return true;
+  });
+}
+
+function renderAll(){
+  const vis=filtered(),visIds=new Set(vis.map(s=>s.id));
+  shops.forEach(s=>markers[s.id].setIcon(makeIcon(s,visIds.has(s.id)?1:0.18)));
+  document.getElementById("cnt").textContent=vis.length;
+  const listEl=document.getElementById("list");
+  if(!vis.length){listEl.innerHTML='<div class="nores">条件に合うお店が見つかりません</div>';return;}
+  listEl.innerHTML=vis.map(s=>`
+    <div class="card${selId===s.id?' sel':''}" data-id="${s.id}">
+      <div class="cname">${s.id}. ${s.name}</div>
+      <div class="cmeta"><span class="tag t${s.cat}">${s.cat}</span><span class="tag tprice">${s.pl}</span></div>
+      <div class="cmini">${s.sub}</div>
+      <div class="cmini" style="margin-top:2px">★ ${s.rating} ／ 🚶 徒歩約${s.walk}分</div>
+      <div class="cmini" style="margin-top:1px">${s.desc}</div>
+      <div class="links">${linksHtml(s,'lnk')}</div>
+    </div>`).join("");
+  listEl.querySelectorAll(".card").forEach(el=>{
+    el.addEventListener("click",e=>{
+      if(e.target.tagName==='A') return;
+      selectShop(parseInt(el.dataset.id));
+    });
+  });
+}
+
+function selectShop(id){
+  selId=selId===id?null:id;
+  renderAll();
+  if(selId){
+    const s=shops.find(x=>x.id===selId);
+    if(s){map.setView([s.lat,s.lng],16);markers[s.id].openPopup();}
+    const card=document.querySelector(`.card[data-id="${selId}"]`);
+    if(card) card.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+}
+
+document.querySelectorAll(".chip").forEach(c=>{
+  c.addEventListener("click",()=>{
+    const t=c.dataset.t,v=c.dataset.v;
+    document.querySelectorAll(`.chip[data-t="${t}"]`).forEach(x=>x.classList.remove("active"));
+    c.classList.add("active");
+    if(t==="cat") activeCat=v; else activePrice=v;
+    renderAll();
+  });
+});
+
+renderAll();
+</script>
+</body>
+</html>
